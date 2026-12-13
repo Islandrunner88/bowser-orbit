@@ -71,7 +71,7 @@ class VoiceSamples(private val context: Context) {
             try {
                 if (!file.exists()) {
                     if (key.isBlank()) {
-                        problem = "Add your Gemini key above to hear samples."
+                        problem = "Add Bowser's address and token above to hear samples."
                         return@thread
                     }
                     loading = voice
@@ -184,7 +184,7 @@ class VoiceSamples(private val context: Context) {
             return
         }
         if (key.isBlank()) {
-            replyStatus = "Quick replies: need a Gemini key first"
+            replyStatus = "Quick replies: need Bowser's address and token first"
             return
         }
         if (preparingReplies || System.currentTimeMillis() - replyFailedAt < 10 * 60_000) return

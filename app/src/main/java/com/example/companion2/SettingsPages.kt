@@ -108,7 +108,7 @@ fun OrbitPage(
 ) {
     val name = settings.companionName.ifBlank { "Orbit" }
     if (!gemini.hasKey()) {
-        InfoCard("No Gemini key yet", "$name needs a free key to talk. Add it on the Device page.")
+        InfoCard("Not connected to Bowser yet", "$name needs Bowser's address and token. Add them on the Device page.")
     }
 
     SettingTitle("Name", "What it calls itself.")
@@ -867,8 +867,8 @@ fun DevicePage(
     ) { settings.updateCheck = it }
 
     SettingTitle(
-        "Gemini key",
-        "Orbit talks through Google's Gemini. A key is free: Get a free key → sign in and copy it → Paste → Test."
+        "Bowser address and token",
+        "Bowser thinks on its home PC (Bowser Live). Type its address, paste the token from bowser_phone.json, then Test."
     )
     KeySetup(settings, gemini)
 
@@ -980,7 +980,8 @@ private fun statusChecks(
     val online = net?.getNetworkCapabilities(net.activeNetwork)
         ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     list += if (online) Check(1, "Internet") else Check(-1, "No internet: Orbit can't talk until it's back")
-    list += if (gemini.hasKey()) Check(1, "Gemini key added") else Check(-1, "No Gemini key yet (below)")
+    list += if (gemini.hasKey() && Backend.configured()) Check(1, "Bowser address and token added")
+        else Check(-1, "No Bowser address or token yet (below)")
     // Camera and microphone
     val camera = allowed(android.Manifest.permission.CAMERA)
     val microphone = allowed(android.Manifest.permission.RECORD_AUDIO)

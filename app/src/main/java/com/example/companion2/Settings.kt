@@ -216,7 +216,7 @@ class Settings(context: Context) {
     var deskScreen by switch("deskScreen", true)
     var convoLogOn by switch("convoLogOn", true)      // detailed log of recent conversations (Privacy)
     // Update notices: once a day it asks GitHub for the latest version number (see Updates.kt)
-    var updateCheck by switch("updateCheck", true)
+    var updateCheck by switch("updateCheck", false)  // Bowser fork: off (it asks upstream Orbit's GitHub; updates come from deploy_phone.sh)
     var latestVersion by text("latestVersion", "")
     private var lastUpdateCheckText by text("lastUpdateCheck", "")
     var lastUpdateCheck: Long

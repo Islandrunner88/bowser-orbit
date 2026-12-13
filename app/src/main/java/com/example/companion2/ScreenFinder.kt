@@ -32,7 +32,7 @@ class ScreenFinder(
         if (busy) return
         if (!settings.neckOn || !neck.link.connected) return done("my neck isn't connected")
         val key = gemini.key()
-        if (key.isBlank()) return done("I need a Gemini key for that")
+        if (key.isBlank()) return done("I need Bowser's token for that")
         busy = true
         usingBack = settings.screenBackCamera
         thread(name = "find-screen") {

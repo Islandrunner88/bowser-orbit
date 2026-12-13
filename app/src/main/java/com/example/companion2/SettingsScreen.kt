@@ -131,7 +131,7 @@ private val SECTIONS = listOf(
     Section("Eyes", "How Orbit looks. Your changes show live."),
     Section("Music", "Just ask. Tap Orbit, hold up a hand or cover its eyes to stop."),
     Section("Privacy", "What it sees and what it remembers."),
-    Section("Device", "Your key, starting by itself, the neck, and phone care.")
+    Section("Device", "Bowser's address, starting by itself, the neck, and phone care.")
 )
 
 @Composable
