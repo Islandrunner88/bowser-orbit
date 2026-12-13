@@ -20,11 +20,11 @@ android {
 
     defaultConfig {
         // The app's permanent identity on Android (never change it after release: updates must match)
-        applicationId = "io.github.dinosaurmike.orbit"
+        applicationId = "com.bowser.orbit"   // Bowser fork: its own app, installs beside Orbit
         minSdk = 28
         targetSdk = 37
         versionCode = 3          // raise by 1 for every release
-        versionName = "0.1.2"    // what people see
+        versionName = "0.1.2-bowser.1"    // what people see (Bowser fork: upstream version + fork build)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

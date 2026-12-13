@@ -120,7 +120,7 @@ class Settings(context: Context) {
     var apiKey by secret("apiKey")                    // sealed with the Keystore; blank = local.properties key
     var voice by text("voice", "Puck")
     var personality by text("personality", DEFAULT_PERSONALITY)
-    var companionName by text("companionName", "Orbit")  // what it's called
+    var companionName by text("companionName", "Bowser")  // what it's called
     var captions by switch("captions", false)         // show what it says at the bottom
     var showHints by switch("showHints", true)        // the small hint/status text at the bottom
     var voiceThreshold by number("voiceThreshold", 0.1f)  // how loud counts as talking

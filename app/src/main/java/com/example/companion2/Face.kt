@@ -68,6 +68,9 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// Bowser fork: the eyes' default colour (album art still takes over while music plays)
+val BOWSER_GREEN = Color(0xFF3DFF6E)
+
 // What the companion is doing right now. The eyes act it out.
 enum class Mood {
     IDLE,       // no conversation open
@@ -439,8 +442,8 @@ fun Face(
             neck.musicSway = if (bobbing && settings.musicDance) music.sway(clock) else 0f
             // Music it's playing: the album's colour in the eyes, and dimming as a sleep timer ends
             val album = if (settings.musicColors && player.playing && mood != Mood.ASLEEP) player.color else null
-            if (album != null) musicColor = Color(album)
-            musicTintGoal = if (album != null) 1f else 0f
+            musicColor = if (album != null) Color(album) else BOWSER_GREEN  // Bowser fork: green eyes by default
+            musicTintGoal = 1f
             musicIconGoal = if (player.playing && mood != Mood.ASLEEP) 1f else 0f
             targetGlow *= player.sleepDim(clock)
             // Focusing: calm and a little dimmer
