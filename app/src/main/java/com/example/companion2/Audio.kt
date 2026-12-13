@@ -121,6 +121,13 @@ class Speaker(private val audio: AudioManager) {
                 } else {
                     audio.isSpeakerphoneOn = true
                 }
+                // Bowser fork: call mode plays on the voice-call volume, which is low by default and
+                // which no slider in Orbit reaches. Loudest, so Bowser can be heard across a room
+                // (bowser_phone.json's tts_gain sets the voice's level on the server).
+                audio.setStreamVolume(
+                    AudioManager.STREAM_VOICE_CALL,
+                    audio.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL), 0
+                )
             } catch (e: Exception) {
                 Log.w("Orbit", "Couldn't switch to call mode", e)
             }

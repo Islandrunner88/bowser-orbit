@@ -127,7 +127,7 @@ class Settings(context: Context) {
     var companionName by text("companionName", "Bowser")  // what it's called
     var captions by switch("captions", false)         // show what it says at the bottom
     var showHints by switch("showHints", true)        // the small hint/status text at the bottom
-    var voiceThreshold by number("voiceThreshold", 0.1f)  // how loud counts as talking
+    var voiceThreshold by number("voiceThreshold", 0.05f)  // how loud counts as talking (Bowser fork: 0.1 → 0.05, quieter speech measured at 0.2; noise floor 0.02)
     var quietTimeout by number("quietTimeout", 30f)   // seconds of quiet before a conversation ends
     var dozeAfter by number("dozeAfter", 3f)          // minutes with nobody around before dozing
     var allowInterrupt by switch("allowInterrupt", true)  // talk over Orbit mid-sentence

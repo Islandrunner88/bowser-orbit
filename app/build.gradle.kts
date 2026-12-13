@@ -24,7 +24,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 3          // raise by 1 for every release
-        versionName = "0.1.2-bowser.7"    // what people see (Bowser fork: upstream version + fork build)
+        versionName = "0.1.2-bowser.8"    // what people see (Bowser fork: upstream version + fork build)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
