@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Bundle
 import android.os.UserManager
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -79,10 +81,35 @@ object Appliance {
                 addCategory(Intent.CATEGORY_DEFAULT)
             }
             dpm.addPersistentPreferredActivity(admin, home, ComponentName(activity, MainActivity::class.java))
+            tailscale(activity, dpm, admin)
             val state = activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState
             if (state == ActivityManager.LOCK_TASK_MODE_NONE) activity.startLockTask()
         } catch (e: Exception) {
             Log.w("Orbit", "Appliance mode: couldn't apply", e)
+        }
+    }
+
+    // Tailscale, the phone's only way home: its VPN always on (this also answers Android's VPN
+    // question), kept switched on, named bowser-phone. Nothing secret here: logging in is done once
+    // by hand with a one-time auth key.
+    const val TAILSCALE = "com.tailscale.ipn"
+
+    private fun tailscale(context: Context, dpm: DevicePolicyManager, admin: ComponentName) {
+        try {
+            context.packageManager.getPackageInfo(TAILSCALE, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return
+        }
+        try {  // on its own, so a problem here never stops the pinning
+            dpm.setApplicationRestrictions(admin, TAILSCALE, Bundle().apply {
+                putString("Hostname", "bowser-phone")
+                putBoolean("ForceEnabled", true)
+            })
+            // lockdown off: Tailscale only carries tailnet traffic, so blocking everything else
+            // would also block the internet when there's no exit node
+            if (dpm.getAlwaysOnVpnPackage(admin) != TAILSCALE) dpm.setAlwaysOnVpnPackage(admin, TAILSCALE, false)
+        } catch (e: Exception) {
+            Log.w("Orbit", "Appliance mode: Tailscale settings failed", e)
         }
     }
 

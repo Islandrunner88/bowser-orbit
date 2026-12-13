@@ -38,6 +38,8 @@
         <intent>
             <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         </intent>
+        <!-- Bowser fork: Tailscale, set up by appliance mode (Appliance.kt) -->
+        <package android:name="com.tailscale.ipn" />
         <package android:name="com.spotify.music" />
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.amazon.mp3" />
