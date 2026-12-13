@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -43,6 +44,14 @@ import java.security.SecureRandom
 // USB debugging keeps working (deploy_phone.sh needs it). Leaving needs the PIN.
 class BowserAdmin : DeviceAdminReceiver()
 
+// Keeps adb reachable after a restart: Android turns wireless debugging off when the phone boots,
+// and with no working USB that would lock deploy_phone.sh out. Runs at boot, before the phone is
+// unlocked too (direct boot). Needs WRITE_SECURE_SETTINGS, which only adb can give, once:
+//   adb shell pm grant com.bowser.orbit android.permission.WRITE_SECURE_SETTINGS
+class AdbKeeper : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Appliance.keepAdb(context)
+}
+
 object Appliance {
     private val RESTRICTIONS = listOf(
         UserManager.DISALLOW_USB_FILE_TRANSFER,
@@ -67,7 +76,8 @@ object Appliance {
         val dpm = dpm(activity) ?: return
         val admin = admin(activity)
         try {
-            dpm.setLockTaskPackages(admin, arrayOf(activity.packageName))
+            // Tailscale may open on top (its login and status screens; Back returns to Bowser)
+            dpm.setLockTaskPackages(admin, arrayOf(activity.packageName, TAILSCALE))
             // No home, recents, notifications or status info; the power menu stays (restart / power off)
             dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
             dpm.setKeyguardDisabled(admin, true)
@@ -82,6 +92,7 @@ object Appliance {
             }
             dpm.addPersistentPreferredActivity(admin, home, ComponentName(activity, MainActivity::class.java))
             tailscale(activity, dpm, admin)
+            keepAdb(activity)
             val state = activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState
             if (state == ActivityManager.LOCK_TASK_MODE_NONE) activity.startLockTask()
         } catch (e: Exception) {
@@ -110,6 +121,20 @@ object Appliance {
             if (dpm.getAlwaysOnVpnPackage(admin) != TAILSCALE) dpm.setAlwaysOnVpnPackage(admin, TAILSCALE, false)
         } catch (e: Exception) {
             Log.w("Orbit", "Appliance mode: Tailscale settings failed", e)
+        }
+    }
+
+    // Only while Bowser is device owner and appliance mode is on (settings read in direct boot
+    // aren't available, so this checks ownership only). Does nothing without the permission.
+    fun keepAdb(context: Context) {
+        if (!isOwner(context)) return
+        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val cr = context.contentResolver
+            android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.ADB_ENABLED, 1)
+            android.provider.Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        } catch (e: Exception) {
+            Log.w("Orbit", "Couldn't keep wireless debugging on", e)
         }
     }
 

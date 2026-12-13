@@ -13,6 +13,10 @@
          Android only allows that with "Display over other apps", which Orbit asks for then. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Bowser fork: keep wireless debugging on after a restart (granted once over adb; Appliance.kt) -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Bluetooth, to talk to the neck (only asked for when you turn the neck on).
          Android 12 and later: find and connect to nearby devices, never used for location. -->
@@ -112,6 +116,16 @@
                 android:resource="@xml/device_admin" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <!-- Bowser fork: wireless debugging back on at boot, even before unlock (Appliance.kt) -->
+        <receiver
+            android:name=".AdbKeeper"
+            android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
         <!-- Opens Orbit when the phone has finished turning on (if switched on in settings) -->
