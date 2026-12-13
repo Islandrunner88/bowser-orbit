@@ -17,3 +17,8 @@ CLAUDE.local.md
 keystore.properties
 # Python
 __pycache__/
+
+# Bowser fork: local only (deploy_phone.sh writes it; it names the PC's Tailscale address)
+app/src/release/res/xml/network_security_config.xml
+bowser_phone.json
+keys/

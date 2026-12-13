@@ -23,7 +23,7 @@ object GeminiText {
     fun modelNames(key: String): List<String> {
         names?.let { return it }
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
+            .url(Backend.http("/v1beta/models?pageSize=200"))
             .header("x-goog-api-key", key)
             .build()
         val found = client.newCall(request).execute().use { response ->
@@ -79,7 +79,7 @@ object GeminiText {
         )
         if (withSearch) body.put("tools", JSONArray().put(JSONObject().put("googleSearch", JSONObject())))
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/${model(key)}:generateContent")
+            .url(Backend.http("/v1beta/${model(key)}:generateContent"))
             .header("x-goog-api-key", key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()

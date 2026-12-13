@@ -321,8 +321,7 @@ class VoiceSamples(private val context: Context) {
                 )
                 .put("turnComplete", true)
         )
-        val url = "wss://generativelanguage.googleapis.com/ws/" +
-            "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        val url = Backend.ws(Backend.LIVE_PATH)
         val socket = client.newWebSocket(
             Request.Builder().url(url).header("x-goog-api-key", key).build(),
             object : WebSocketListener() {
@@ -385,7 +384,7 @@ class VoiceSamples(private val context: Context) {
                     )
             )
         val req = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/$model:generateContent")
+            .url(Backend.http("/v1beta/$model:generateContent"))
             .header("x-goog-api-key", key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()

@@ -273,7 +273,11 @@ class GeminiLive(
         if (fromWakeWord) wokenByName = greet == null else if (greet != null) wokenByName = false
         val apiKey = currentKey()
         if (apiKey.isBlank()) {
-            status = "No Gemini API key yet  ·  —  settings"
+            status = "No Bowser token yet  ·  —  settings"
+            return
+        }
+        if (!Backend.configured()) {
+            status = Backend.NOT_SET
             return
         }
         if (greet != null) greeting = greet
@@ -281,8 +285,7 @@ class GeminiLive(
         speaker.beginConversation(call = settings.allowInterrupt)
         usingSearch = settings.webSearch && searchAccepted
         usingNatural = settings.naturalTalk && naturalAccepted
-        val url = "wss://generativelanguage.googleapis.com/ws/" +
-            "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        val url = Backend.ws(Backend.LIVE_PATH)
         // The key goes in a header (like Google's own libraries do), not in the web address
         val request = Request.Builder().url(url).header("x-goog-api-key", apiKey).build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
@@ -325,15 +328,14 @@ class GeminiLive(
         val now = System.currentTimeMillis()
         if (!settings.connectEarly || socket != null || retryPending || now - lastWarmAt < 20_000) return
         val apiKey = currentKey()
-        if (apiKey.isBlank()) return
+        if (apiKey.isBlank() || !Backend.configured()) return
         lastWarmAt = now
         warm = true
         wokenByName = true  // it's expecting its name, so the instructions say "no greeting"
         connectStartedAt = now
         usingSearch = settings.webSearch && searchAccepted
         usingNatural = settings.naturalTalk && naturalAccepted
-        val url = "wss://generativelanguage.googleapis.com/ws/" +
-            "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        val url = Backend.ws(Backend.LIVE_PATH)
         val request = Request.Builder().url(url).header("x-goog-api-key", apiKey).build()
         val ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -1707,24 +1709,24 @@ class GeminiLive(
     }
 }
 
-// Asks Google whether a key works, without starting a conversation.
+// Asks Bowser whether the address and token work, without starting a conversation.
 // The answer arrives on a background thread.
 fun testKey(key: String, done: (String) -> Unit) {
     thread(name = "key-test") {
         val answer = try {
             val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models")
+                .url(Backend.http("/v1beta/models"))
                 .header("x-goog-api-key", key.trim())
                 .build()
             OkHttpClient().newCall(request).execute().use { response ->
                 when (response.code) {
-                    200 -> "✓ Key works"
-                    400, 401, 403 -> "✗ Google says this key isn't valid"
-                    else -> "✗ Google answered with error ${response.code}"
+                    200 -> "✓ Bowser answered"
+                    400, 401, 403 -> "✗ Bowser says this token isn't right"
+                    else -> "✗ Bowser answered with error ${response.code}"
                 }
             }
         } catch (e: Exception) {
-            "✗ Couldn't reach Google: ${e.message ?: e.javaClass.simpleName}"
+            "✗ Couldn't reach Bowser: ${e.message ?: e.javaClass.simpleName}"
         }
         done(answer)
     }

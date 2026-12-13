@@ -78,7 +78,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -487,22 +486,31 @@ fun VoicePicker(settings: Settings, gemini: GeminiLive) {
     }
 }
 
-// Entering and testing the Gemini key (settings, and the welcome setup)
+// Entering and testing Bowser's address and token (settings, and the welcome setup). Bowser fork:
+// the key field is the Bowser token; there is no Google key.
 @Composable
 fun KeySetup(settings: Settings, gemini: GeminiLive) {
-    val links = LocalUriHandler.current
     val context = LocalContext.current
     var showKey by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf("") }
-    if (!gemini.hasKey()) {
-        Text("Add a key to start talking.", color = Accent, fontSize = 16.sp)
+    if (!gemini.hasKey() || !Backend.configured()) {
+        Text("Add Bowser's address and token to start talking.", color = Accent, fontSize = 16.sp)
     }
+    OutlinedTextField(
+        value = settings.backendBase,
+        onValueChange = { settings.backendBase = it.trim(); testResult = "" },
+        singleLine = true,
+        label = { Text("Bowser address") },
+        placeholder = { Text("http://100.x.y.z:8773") },
+        modifier = Modifier.fillMaxWidth()
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = settings.apiKey,
             onValueChange = { settings.apiKey = it.trim() },
             singleLine = true,
-            placeholder = { Text("Paste your key here (it starts with AIza)") },
+            label = { Text("Bowser token") },
+            placeholder = { Text("Paste the token here") },
             visualTransformation =
                 if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.weight(1f)
@@ -510,9 +518,6 @@ fun KeySetup(settings: Settings, gemini: GeminiLive) {
         TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { links.openUri("https://aistudio.google.com/apikey") }) {
-            Text("Get a free key")
-        }
         OutlinedButton(onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val pasted = clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
@@ -526,7 +531,7 @@ fun KeySetup(settings: Settings, gemini: GeminiLive) {
                 testResult = "Testing…"
                 testKey(settings.apiKey.ifBlank { BuildConfig.GEMINI_API_KEY }) { testResult = it }
             },
-            enabled = gemini.hasKey()
+            enabled = gemini.hasKey() && Backend.configured()
         ) { Text("Test") }
         Text(testResult, color = if (testResult.startsWith("✓")) Accent else Color.Gray)
     }

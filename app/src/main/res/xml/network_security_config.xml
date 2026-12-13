@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bowser fork: no plain-text traffic by default (Android's own default). The release build overlays
+     this file with app/src/release/res/xml/network_security_config.xml, written by deploy_phone.sh and
+     never committed, which allows plain ws:// to Bowser's PC address only (inside Tailscale). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

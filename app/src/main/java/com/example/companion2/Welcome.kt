@@ -59,9 +59,9 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
             next = "Let's go"
         ),
         Step(
-            "First, a key for my voice",
-            "I talk using Google's Gemini, and keys are free. Tap Get a free key, sign in and " +
-                "copy your key, then come back here and tap Paste."
+            "First, where my brain lives",
+            "I think on Bowser's home PC. Type its address (like http://100.x.y.z:8773) and " +
+                "paste the Bowser token from bowser_phone.json, then tap Test."
         ),
         Step("What should I sound like?", "Choose my name and voice. Tap a voice to hear it."),
         Step(

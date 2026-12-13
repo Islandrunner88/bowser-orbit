@@ -116,8 +116,10 @@ fun reminderDue(what: String) = "(A reminder the person asked you for is due rig
 // survives restarts. Values are Compose state, so the screen and eyes update instantly.
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("companion_settings", Context.MODE_PRIVATE)
+    init { Backend.prefs = prefs }                    // Bowser fork
 
     var apiKey by secret("apiKey")                    // sealed with the Keystore; blank = local.properties key
+    var backendBase by text("backendBase", "")        // Bowser fork: Bowser Live's address (see Backend.kt)
     var voice by text("voice", "Puck")
     var personality by text("personality", DEFAULT_PERSONALITY)
     var companionName by text("companionName", "Bowser")  // what it's called
