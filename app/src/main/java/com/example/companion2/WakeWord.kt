@@ -31,6 +31,15 @@ private val SOUNDS_LIKE = mapOf(
     "orbit" to listOf("orbit", "or bit", "orb it")
 )
 
+// Bowser fork: sound-alikes the recognizer may pick instead of "hey bowser", so "hey, the power's out"
+// doesn't wake it (they are never a wake). Chosen as near-rhymes, not from the test lines: with them,
+// Bowser's voice woke it 6/6 and 13 other sentences 2 times (5 without). Used only for "bowser" phrases.
+private val BOWSER_DECOYS = listOf(
+    "hey", "how", "however", "power", "tower", "house", "bow", "user", "hello", "okay", "hey there"
+)
+fun decoysFor(phrases: List<String>) =
+    if (phrases.any { "bowser" in it }) BOWSER_DECOYS.filter { it !in phrases } else emptyList()
+
 // The wake words from settings ("orbit, orby"), as the speech model should hear them
 fun wakePhrases(text: String) = text.split(",")
     .map { it.trim().lowercase() }
@@ -193,7 +202,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 if (recognizer == null || phrases != phrasesInUse) {
                     recognizer?.close()
                     // Only the wake words, or "[unk]" (anything else)
-                    recognizer = Recognizer(loaded, 16000f, JSONArray(phrases + "[unk]").toString())
+                    recognizer = Recognizer(loaded, 16000f, JSONArray(phrases + decoysFor(phrases) + "[unk]").toString())
                     phrasesInUse = phrases
                 }
                 val r = recognizer ?: return@execute

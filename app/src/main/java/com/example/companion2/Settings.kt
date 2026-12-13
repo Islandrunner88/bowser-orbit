@@ -135,7 +135,7 @@ class Settings(context: Context) {
     var greetAfter by number("greetAfter", 10f)       // minutes away before it greets you
     var wakeWordOn by switch("wakeWordOn", false)     // start talking by saying the wake phrase
     var vision by switch("vision", true)              // may take a photo when you ask it to look
-    var wakePhrase by text("wakePhrase", "orbit, orby")  // wake words, separated by commas
+    var wakePhrase by text("wakePhrase", "hey bowser")  // wake words, separated by commas
     var fastWake by switch("fastWake", true)         // Orbit's own trained ear for its name (faster)
     var connectEarly by switch("connectEarly", true) // connect to Google as you start talking to it
     var earThreshold by number("earThreshold", 0.5f)  // how sure the fast ear must be (learned from your voice)
