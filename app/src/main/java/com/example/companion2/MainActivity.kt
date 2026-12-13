@@ -766,6 +766,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Appliance.apply(this, settings)  // Bowser fork: device-owner appliance mode (does nothing otherwise)
         pinIfWanted()
         player.start()  // in case music access was just allowed
     }

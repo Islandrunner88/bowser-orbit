@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bowser fork: what Bowser may do as device owner (see Appliance.kt). wipe-data is for the
+     Yes/No-gated wipe_phone on the server; force-lock for a remote lock. -->
+<device-admin>
+    <uses-policies>
+        <force-lock />
+        <wipe-data />
+    </uses-policies>
+</device-admin>

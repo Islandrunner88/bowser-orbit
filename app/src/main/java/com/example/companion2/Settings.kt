@@ -120,6 +120,8 @@ class Settings(context: Context) {
 
     var apiKey by secret("apiKey")                    // sealed with the Keystore; blank = local.properties key
     var backendBase by text("backendBase", "")        // Bowser fork: Bowser Live's address (see Backend.kt)
+    var applianceOn by switch("applianceOn", true)    // Bowser fork: appliance mode when device owner (Appliance.kt)
+    var appliancePin by text("appliancePin", "")      // Bowser fork: salt:hash of the PIN to leave it
     var voice by text("voice", "Puck")
     var personality by text("personality", DEFAULT_PERSONALITY)
     var companionName by text("companionName", "Bowser")  // what it's called

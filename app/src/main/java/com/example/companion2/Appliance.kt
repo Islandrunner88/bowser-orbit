@@ -1,0 +1,189 @@
+package com.example.companion2
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.UserManager
+import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+// Bowser fork: true appliance mode (Orbit's docs/TRUE_APPLIANCE.md, built). Bowser is the phone's
+// device owner, set once from a computer while the phone has no accounts:
+//   adb shell dpm set-device-owner com.bowser.orbit/com.example.companion2.BowserAdmin
+// Never from the app. As owner it pins itself silently, is the home screen, skips the lock screen,
+// grants itself camera/mic/location, and blocks USB file transfer, safe boot and factory reset.
+// USB debugging keeps working (deploy_phone.sh needs it). Leaving needs the PIN.
+class BowserAdmin : DeviceAdminReceiver()
+
+object Appliance {
+    private val RESTRICTIONS = listOf(
+        UserManager.DISALLOW_USB_FILE_TRANSFER,
+        UserManager.DISALLOW_SAFE_BOOT,
+        UserManager.DISALLOW_FACTORY_RESET
+    )
+    private val PERMISSIONS = listOf(
+        Manifest.permission.CAMERA,
+        Manifest.permission.RECORD_AUDIO,
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    )
+
+    fun admin(context: Context) = ComponentName(context, BowserAdmin::class.java)
+    private fun dpm(context: Context) = context.getSystemService(DevicePolicyManager::class.java)
+    fun isOwner(context: Context) = dpm(context)?.isDeviceOwnerApp(context.packageName) == true
+
+    // Called when the app comes to the front. Does nothing unless Bowser is device owner and
+    // appliance mode is on; then (re)applies everything and pins without Android's "App pinned" message.
+    fun apply(activity: Activity, settings: Settings) {
+        if (!isOwner(activity) || !settings.applianceOn) return
+        val dpm = dpm(activity) ?: return
+        val admin = admin(activity)
+        try {
+            dpm.setLockTaskPackages(admin, arrayOf(activity.packageName))
+            // No home, recents, notifications or status info; the power menu stays (restart / power off)
+            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
+            dpm.setKeyguardDisabled(admin, true)
+            RESTRICTIONS.forEach { dpm.addUserRestriction(admin, it) }
+            PERMISSIONS.forEach {
+                dpm.setPermissionGrantState(admin, activity.packageName, it,
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            }
+            val home = IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+            dpm.addPersistentPreferredActivity(admin, home, ComponentName(activity, MainActivity::class.java))
+            val state = activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState
+            if (state == ActivityManager.LOCK_TASK_MODE_NONE) activity.startLockTask()
+        } catch (e: Exception) {
+            Log.w("Orbit", "Appliance mode: couldn't apply", e)
+        }
+    }
+
+    // "Leave appliance mode": unpin and undo the above. Bowser stays device owner, so it can be
+    // turned on again (and the server's wipe still works). giveUp = also stop being device owner
+    // (getting it back then needs every account removed from the phone).
+    fun leave(activity: Activity, settings: Settings, giveUp: Boolean) {
+        settings.applianceOn = false
+        val dpm = dpm(activity) ?: return
+        val admin = admin(activity)
+        try {
+            activity.stopLockTask()
+        } catch (e: Exception) {
+            Log.w("Orbit", "Appliance mode: couldn't unpin", e)
+        }
+        if (!isOwner(activity)) return
+        try {
+            dpm.clearPackagePersistentPreferredActivities(admin, activity.packageName)
+            RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
+            dpm.setKeyguardDisabled(admin, false)
+            dpm.setLockTaskPackages(admin, arrayOf())
+            if (giveUp) dpm.clearDeviceOwnerApp(activity.packageName)
+        } catch (e: Exception) {
+            Log.w("Orbit", "Appliance mode: couldn't leave", e)
+        }
+    }
+
+    // The PIN is kept as salt:sha256(salt + pin), never as itself
+    fun setPin(settings: Settings, pin: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        settings.appliancePin = "$salt:${hash(salt, pin)}"
+    }
+
+    fun checkPin(settings: Settings, pin: String): Boolean {
+        val parts = settings.appliancePin.split(":")
+        if (parts.size != 2) return false
+        return MessageDigest.isEqual(hash(parts[0], pin).toByteArray(), parts[1].toByteArray())
+    }
+
+    private fun hash(salt: String, pin: String) = MessageDigest.getInstance("SHA-256")
+        .digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
+}
+
+// Settings → Device: appliance mode (only shown when Bowser is device owner)
+@Composable
+fun TrueApplianceSettings(settings: Settings) {
+    val context = LocalContext.current
+    val activity = context as? Activity ?: return
+    if (!Appliance.isOwner(context)) return
+    var pin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    val hasPin = settings.appliancePin.isNotBlank()
+    val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+
+    Text(
+        "Appliance mode: " + if (settings.applianceOn) "on (Bowser is this phone's device owner)" else "off",
+        fontSize = 16.sp
+    )
+    if (!hasPin) {
+        Text("Set a PIN first: it's needed to leave appliance mode.", color = Accent, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = newPin, onValueChange = { newPin = it.filter(Char::isDigit).take(12) },
+                singleLine = true, label = { Text("New PIN (4+ digits)") },
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits
+            )
+            Button(onClick = {
+                Appliance.setPin(settings, newPin); newPin = ""; message = "PIN set."
+            }, enabled = newPin.length >= 4) { Text("Set PIN") }
+        }
+    } else if (settings.applianceOn) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12); message = "" },
+                singleLine = true, label = { Text("PIN") },
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits
+            )
+            OutlinedButton(onClick = {
+                if (Appliance.checkPin(settings, pin)) Appliance.leave(activity, settings, giveUp = false)
+                else message = "Wrong PIN."
+                pin = ""
+            }) { Text("Leave appliance mode") }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = {
+                settings.applianceOn = true; Appliance.apply(activity, settings); message = ""
+            }) { Text("Turn appliance mode back on") }
+            OutlinedTextField(
+                value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12); message = "" },
+                singleLine = true, label = { Text("PIN") },
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits
+            )
+            OutlinedButton(onClick = {
+                if (Appliance.checkPin(settings, pin)) {
+                    Appliance.leave(activity, settings, giveUp = true); message = "Bowser is no longer device owner."
+                } else message = "Wrong PIN."
+                pin = ""
+            }) { Text("Stop being device owner") }
+        }
+    }
+    if (message.isNotEmpty()) Text(message, color = if (message.startsWith("Wrong")) Accent else Color.Gray, fontSize = 14.sp)
+}

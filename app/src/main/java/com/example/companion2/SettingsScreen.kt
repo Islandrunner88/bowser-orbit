@@ -822,6 +822,8 @@ fun ApplianceSettings(settings: Settings) {
         }
     }
 
+    TrueApplianceSettings(settings)  // Bowser fork: device-owner appliance mode (Appliance.kt)
+
     SwitchSetting(
         "Come back after a problem",
         "If Orbit ever crashes, it reopens by itself (unless it crashes again within a minute).",
