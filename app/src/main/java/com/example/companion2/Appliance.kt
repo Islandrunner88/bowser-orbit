@@ -14,7 +14,9 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.UserManager
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -168,6 +170,30 @@ object Appliance {
         settings.appliancePin = "$salt:${hash(salt, pin)}"
     }
 
+    // Wrong guesses: after 5 in a row, a wait that doubles each time (30 s, 1 min, 2 min, ... up to
+    // an hour). Kept in memory; a restart doesn't help much since the phone reopens Bowser at once.
+    @Volatile private var wrong = 0
+    @Volatile private var blockedUntil = 0L
+
+    fun secondsBlocked(): Long = ((blockedUntil - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+
+    // checkPin with the wrong-guess limit. Returns null if right, otherwise what to show.
+    fun tryPin(settings: Settings, pin: String): String? {
+        val wait = secondsBlocked()
+        if (wait > 0) return "Too many wrong PINs. Try again in $wait s."
+        if (checkPin(settings, pin)) {
+            wrong = 0
+            return null
+        }
+        wrong++
+        if (wrong >= 5) {
+            val seconds = (30L shl (wrong - 5).coerceAtMost(7)).coerceAtMost(3600)
+            blockedUntil = System.currentTimeMillis() + seconds * 1000
+            return "Wrong PIN. Wait $seconds s."
+        }
+        return "Wrong PIN."
+    }
+
     fun checkPin(settings: Settings, pin: String): Boolean {
         val parts = settings.appliancePin.split(":")
         if (parts.size != 2) return false
@@ -214,8 +240,8 @@ fun TrueApplianceSettings(settings: Settings) {
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits
             )
             OutlinedButton(onClick = {
-                if (Appliance.checkPin(settings, pin)) Appliance.leave(activity, settings, giveUp = false)
-                else message = "Wrong PIN."
+                val bad = Appliance.tryPin(settings, pin)
+                if (bad == null) Appliance.leave(activity, settings, giveUp = false) else message = bad
                 pin = ""
             }) { Text("Leave appliance mode") }
         }
@@ -230,12 +256,47 @@ fun TrueApplianceSettings(settings: Settings) {
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits
             )
             OutlinedButton(onClick = {
-                if (Appliance.checkPin(settings, pin)) {
+                val bad = Appliance.tryPin(settings, pin)
+                if (bad == null) {
                     Appliance.leave(activity, settings, giveUp = true); message = "Bowser is no longer device owner."
-                } else message = "Wrong PIN."
+                } else message = bad
                 pin = ""
             }) { Text("Stop being device owner") }
         }
     }
-    if (message.isNotEmpty()) Text(message, color = if (message.startsWith("Wrong")) Accent else Color.Gray, fontSize = 14.sp)
+    if (message.isNotEmpty()) Text(message, color = if (message.startsWith("PIN set")) Color.Gray else Accent, fontSize = 14.sp)
+}
+
+// Bowser fork: the settings screen (and the setup screens) ask for the PIN once one is set, so nobody
+// who picks the phone up can change Bowser's address or token. No PIN yet = open, to set one.
+@Composable
+fun PinGate(settings: Settings, onUnlock: () -> Unit, onCancel: () -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.layout.Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Settings are locked", fontSize = 22.sp, color = Color.White)
+            OutlinedTextField(
+                value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(12); message = "" },
+                singleLine = true, label = { Text("Bowser PIN") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCancel) { Text("Back") }
+                Button(onClick = {
+                    val bad = Appliance.tryPin(settings, pin)
+                    pin = ""
+                    if (bad == null) onUnlock() else message = bad
+                }, enabled = pin.length >= 4) { Text("Unlock") }
+            }
+            if (message.isNotEmpty()) Text(message, color = Accent, fontSize = 14.sp)
+        }
+    }
 }

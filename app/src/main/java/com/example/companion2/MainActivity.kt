@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
     private var lastGrid: IntArray? = null
     private lateinit var cameraExecutor: ExecutorService
     private var showSettings by mutableStateOf(false)
+    // Bowser fork: settings unlocked with the PIN for this visit only (PinGate in Appliance.kt)
+    private var settingsUnlocked by mutableStateOf(false)
+    private val pinNeeded get() = settings.appliancePin.isNotBlank() && !settingsUnlocked
     private var showWelcome by mutableStateOf(false)  // the first-time setup
     private var cameraProvider: ProcessCameraProvider? = null
 
@@ -421,7 +424,11 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = showSettings) { closeSettings() }
                 BackHandler(enabled = showWelcome) { finishWelcome() }
 
-                if (showWelcome) {
+                if ((showWelcome || showSettings) && pinNeeded) {
+                    PinGate(settings, onUnlock = { settingsUnlocked = true }, onCancel = {
+                        if (showWelcome) finishWelcome() else closeSettings()
+                    })
+                } else if (showWelcome) {
                     Welcome(settings, gemini) { finishWelcome() }
                 } else if (showSettings) {
                     SettingsScreen(
@@ -596,6 +603,7 @@ class MainActivity : ComponentActivity() {
     // The welcome setup is done (or skipped): back to the eyes, and say hello if it can talk
     private fun finishWelcome() {
         showWelcome = false
+        settingsUnlocked = false  // Bowser fork
         settings.setupDone = true
         tracker.touched()
         hideSystemBars()
@@ -660,6 +668,7 @@ class MainActivity : ComponentActivity() {
     private fun closeSettings() {
         tracker.touched()
         showSettings = false
+        settingsUnlocked = false  // Bowser fork: the PIN again next time
         hideSystemBars()  // the keyboard in settings can bring the system bars back
     }
 
@@ -773,6 +782,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        settingsUnlocked = false  // Bowser fork
         mic.stop()
         gemini.stop()
     }
