@@ -51,7 +51,14 @@ class BowserAdmin : DeviceAdminReceiver()
 // unlocked too (direct boot). Needs WRITE_SECURE_SETTINGS, which only adb can give, once:
 //   adb shell pm grant com.bowser.orbit android.permission.WRITE_SECURE_SETTINGS
 class AdbKeeper : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Appliance.keepAdb(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AdbRecovery.ACTION_END) {  // backstop alarm of the adb recovery window
+            AdbRecovery.closeIfExpired(context)
+            return
+        }
+        Appliance.keepAdb(context)
+        AdbRecovery.onBoot(context)  // 90 s with Tailscale paused so the PowerEdge can run adb tcpip 5555
+    }
 }
 
 object Appliance {
@@ -74,6 +81,7 @@ object Appliance {
     // Called when the app comes to the front. Does nothing unless Bowser is device owner and
     // appliance mode is on; then (re)applies everything and pins without Android's "App pinned" message.
     fun apply(activity: Activity, settings: Settings) {
+        AdbRecovery.closeIfExpired(activity)
         if (!isOwner(activity) || !settings.applianceOn) return
         val dpm = dpm(activity) ?: return
         val admin = admin(activity)
@@ -93,7 +101,7 @@ object Appliance {
                 addCategory(Intent.CATEGORY_DEFAULT)
             }
             dpm.addPersistentPreferredActivity(admin, home, ComponentName(activity, MainActivity::class.java))
-            tailscale(activity, dpm, admin)
+            if (!AdbRecovery.isOpen(activity)) tailscale(activity, dpm, admin)  // not while adb recovery has it paused
             keepAdb(activity)
             val state = activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState
             if (state == ActivityManager.LOCK_TASK_MODE_NONE) activity.startLockTask()
@@ -114,13 +122,22 @@ object Appliance {
             return
         }
         try {  // on its own, so a problem here never stops the pinning
-            dpm.setApplicationRestrictions(admin, TAILSCALE, Bundle().apply {
-                putString("Hostname", "bowser-phone")
-                putBoolean("ForceEnabled", true)
-            })
+            tailscaleRestrictions(context, dpm, admin, forceOn = true)
             // lockdown off: Tailscale only carries tailnet traffic, so blocking everything else
             // would also block the internet when there's no exit node
             if (dpm.getAlwaysOnVpnPackage(admin) != TAILSCALE) dpm.setAlwaysOnVpnPackage(admin, TAILSCALE, false)
+        } catch (e: Exception) {
+            Log.w("Orbit", "Appliance mode: Tailscale settings failed", e)
+        }
+    }
+
+    // Tailscale's managed settings. forceOn = false only while the adb recovery window has the VPN paused.
+    fun tailscaleRestrictions(context: Context, dpm: DevicePolicyManager, admin: ComponentName, forceOn: Boolean) {
+        try {
+            dpm.setApplicationRestrictions(admin, TAILSCALE, Bundle().apply {
+                putString("Hostname", "bowser-phone")
+                putBoolean("ForceEnabled", forceOn)
+            })
         } catch (e: Exception) {
             Log.w("Orbit", "Appliance mode: Tailscale settings failed", e)
         }
@@ -265,6 +282,7 @@ fun TrueApplianceSettings(settings: Settings) {
         }
     }
     if (message.isNotEmpty()) Text(message, color = if (message.startsWith("PIN set")) Color.Gray else Accent, fontSize = 14.sp)
+    AdbRecoverySettings(settings)  // "Open adb for recovery" (AdbRecovery.kt)
 }
 
 // Bowser fork: the settings screen (and the setup screens) ask for the PIN once one is set, so nobody

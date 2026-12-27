@@ -17,6 +17,9 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Bowser fork: the adb recovery window's watcher (AdbRecovery.kt), at most a few minutes -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Bluetooth, to talk to the neck (only asked for when you turn the neck on).
          Android 12 and later: find and connect to nearby devices, never used for location. -->
@@ -128,6 +131,16 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- Bowser fork: adb recovery window (AdbRecovery.kt): Tailscale paused, wireless debugging on -->
+        <service
+            android:name=".AdbWindowService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="adb recovery: keeps the VPN paused and wireless debugging on for up to 5 minutes" />
+        </service>
         <!-- Opens Orbit when the phone has finished turning on (if switched on in settings) -->
         <receiver
             android:name=".BootStart"
