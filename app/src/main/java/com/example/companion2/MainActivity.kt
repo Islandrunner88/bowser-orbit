@@ -312,6 +312,8 @@ class MainActivity : ComponentActivity() {
             if (settings.screenSpotBack) snapBack(2048f, deliver) else gemini.onLook?.invoke(true, deliver) ?: deliver(null)
         }
         gemini.onLook = { sharp, deliver -> lookPhoto(if (sharp) 1600f else 768f, deliver) }
+        gemini.onWhere = { Where.describe(applicationContext) }  // Bowser fork: GPS
+        gemini.onLookBack = { deliver -> snapBack(1600f, deliver) }  // Bowser fork: look's rear camera
 
         // Things you can ask for out loud ("goodnight", "that's all", "louder"…)
         gemini.onCommand = { name, args -> runOnUiThread { voiceCommand(name, args) } }
@@ -770,6 +772,7 @@ class MainActivity : ComponentActivity() {
     // Listen only while the app is on screen
     override fun onStart() {
         super.onStart()
+        Driving.start(this)  // Bowser fork: driving mode (look's default camera)
         if (!asleep && allowed(Manifest.permission.RECORD_AUDIO)) mic.start()
     }
 
@@ -1480,6 +1483,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        Driving.stop()  // Bowser fork
         super.onDestroy()
         agents.stop()
         cameraExecutor.shutdown()

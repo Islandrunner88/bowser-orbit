@@ -134,6 +134,8 @@ class GeminiLive(
     // A photo of the computer screen: the back camera, when the screen spot was found with it
     // (set by MainActivity)
     @Volatile var onScreenPhoto: (((ByteArray?) -> Unit) -> Unit)? = null
+    // Bowser fork: one sharp photo from the rear camera, for look (null if there's none)
+    @Volatile var onLookBack: (((ByteArray?) -> Unit) -> Unit)? = null
 
     // Why it can't turn to look at the screen right now (null = it can). Set by MainActivity.
     @Volatile var screenProblem: () -> String? = { "no neck" }
@@ -183,6 +185,8 @@ class GeminiLive(
     @Volatile var onMusic: ((String, JSONObject) -> String)? = null
     // Weather tools (get_weather, set_location): name + args → the answer, in words
     @Volatile var onWeather: ((String, JSONObject) -> String)? = null
+    // Bowser fork: where_am_i (Where.kt), answered on a tool thread
+    @Volatile var onWhere: (() -> String)? = null
 
     // Gives it a message mid-conversation (e.g. a reminder that's due). False if none is open.
     fun tell(text: String): Boolean {
@@ -631,23 +635,27 @@ class GeminiLive(
                     .put("name", "look")
                     .put(
                         "description",
-                        "Take one photo with your camera (you face the person) and look at it. " +
-                            "Use it only when they ask you to look or see something: what they're " +
-                            "holding, how they look, what's around them, what's on their desk. Say " +
-                            "a quick \"let me see\" as you call it; describe only what the photo shows."
+                        // Bowser fork: two cameras, named for what they see (Driving.kt picks the default)
+                        "Take one photo with one of your two cameras and look at it. Use it only when " +
+                            "they ask you to look or see something. Say a quick \"let me see\" as you call " +
+                            "it; describe only what the photo shows, and say which camera you used."
                     )
                     .put(
                         "parameters", JSONObject()
                             .put("type", "object")
                             .put(
                                 "properties", JSONObject().put(
-                                    "where", JSONObject()
+                                    "camera", JSONObject()
                                         .put("type", "string")
-                                        .put("enum", JSONArray().put("ahead").put("down"))
+                                        .put("enum", JSONArray().put("front").put("rear"))
                                         .put(
                                             "description",
-                                            "\"ahead\" (default) to look at them or what they hold up; " +
-                                                "\"down\" to look at the desk or something lying in front of you."
+                                            "\"front\" (the person): the camera above your eyes, facing them: " +
+                                                "what they hold up, how they look, what's around them. " +
+                                                "\"rear\" (the road / what the phone faces): the camera on your " +
+                                                "back, pointing away from them: the road ahead in the car, or " +
+                                                "whatever the phone is facing. Leave it out for the usual one: " +
+                                                "front, or rear while driving."
                                         )
                                 )
                             )
@@ -670,6 +678,17 @@ class GeminiLive(
             )
         }
 
+        // Bowser fork: GPS. Gemini waits for the answer
+        functions.put(
+            blocking(
+                "where_am_i",
+                "Find out where you (the phone, and so the person carrying you) are right now, from the " +
+                    "phone's GPS: the street and town, how fast you're moving, and whether you're driving. Use it " +
+                    "when they ask where you are, how far something is, or anything that depends on where you are " +
+                    "now. Never guess where you are without it.",
+                null
+            )
+        )
         // Weather: Gemini waits for the answer
         functions.put(
             blocking(
@@ -1309,18 +1328,20 @@ class GeminiLive(
             ConvoLog.tool(name, args.toString())
             if (name == "look") {
                 // answers by itself once the photo is ready
-                lookAndAnswer(webSocket, call, down = args.optString("where") == "down")
+                lookAndAnswer(webSocket, call, args.optString("camera"))
                 continue
             }
             if (name == "look_at_screen") {
                 lookAtScreen(webSocket, call)  // answers by itself once the picture is in
                 continue
             }
-            if (name in MUSIC_TOOLS || name in WEATHER_TOOLS) {
+            if (name in MUSIC_TOOLS || name in WEATHER_TOOLS || name == "where_am_i") {
                 // Answered on its own thread (the internet can take a moment), then sent by itself
                 thread(name = "slow-tool") {
                     val result = try {
-                        if (name in WEATHER_TOOLS) {
+                        if (name == "where_am_i") {
+                            onWhere?.invoke() ?: "You can't tell where you are right now."
+                        } else if (name in WEATHER_TOOLS) {
                             onWeather?.invoke(name, args) ?: "Weather isn't available"
                         } else {
                             (onMusic?.invoke(name, args) ?: "Music isn't available") +
@@ -1496,46 +1517,41 @@ class GeminiLive(
 
     // Takes a photo, shows it to Gemini, then tells Gemini the look is done.
     // Looking down: the eyes look down and, with a neck, the head tilts down to the desk first.
-    private fun lookAndAnswer(webSocket: WebSocket, call: JSONObject, down: Boolean) {
-        val tilting = down && canLookDown()
-        // eyes widen (or look down): a visible sign it's taking a photo
-        if (down) showExpression("looking_down", 4000) else showExpression("looking")
+    // Bowser fork: "front" (the person) or "rear" (the road / what the phone faces). Left out: front, or
+    // rear while driving (Driving.kt). The answer always says which camera took the photo.
+    private fun lookAndAnswer(webSocket: WebSocket, call: JSONObject, asked: String) {
+        val rear = when (asked) {
+            "rear" -> true
+            "front" -> false
+            else -> Driving.on
+        }
+        val camera = if (rear) "rear" else "front"
+        val label = if (rear) "rear camera (the road / what the phone faces)" else "front camera (the person)"
+        showExpression("looking")
         status = "Looking…"
-        val askCamera = onLook
+        val look = onLook
+        val askCamera: (((ByteArray?) -> Unit) -> Unit)? = when {
+            rear -> onLookBack
+            look != null -> { deliver -> look(true, deliver) }
+            else -> null
+        }
         if (askCamera == null) {
-            answerLook(webSocket, call, "Your camera isn't available right now.")
+            answerLook(webSocket, call, "Your $label isn't available right now. Tell them you can't see with it right now.")
             return
         }
-        val takePhoto = {
-            askCamera(true) { photo ->
-                if (webSocket != socket) return@askCamera  // the conversation ended meanwhile
-                val what = when {
-                    tilting -> "with your head tilted down toward their desk"
-                    down -> "straight ahead (you have no neck to tilt down, so the desk may not be in it)"
-                    else -> "straight ahead, at them"
-                }
-                // The photo goes into the conversation first, then the answer that it's there
-                if (photo != null) showPhoto(webSocket, photo, "This is the photo you just took with your camera, $what.")
-                val result = if (photo == null) {
-                    "You couldn't take a photo: your camera isn't available right now. Tell them you " +
-                        "can't see right now. Don't describe anything."
-                } else {
-                    "The photo you just took ($what) is in the conversation just above. $PHOTO_RULES" +
-                        if (down && !tilting) " If their desk isn't in the photo, tell them you can't see " +
-                            "it from here and offer to look if they hold things up to you." else ""
-                }
-                answerLook(webSocket, call, result)
-                status = "Listening… (tap to end)"
+        askCamera { photo ->
+            if (webSocket != socket) return@askCamera  // the conversation ended meanwhile
+            // The photo goes into the conversation first, then the answer that it's there
+            if (photo != null) showPhoto(webSocket, photo, "This is the photo you just took with your $label.")
+            val result = if (photo == null) {
+                "You couldn't take a photo: your $label isn't available right now. Tell them you " +
+                    "can't see with it right now. Don't describe anything."
+            } else {
+                "The photo you just took with your $label is in the conversation just above. Start by " +
+                    "saying which camera you used (\"with my $camera camera\"). $PHOTO_RULES"
             }
-        }
-        if (tilting) {
-            // Give the head a moment to get there before taking the photo
-            thread(name = "look-down") {
-                Thread.sleep(1200)
-                takePhoto()
-            }
-        } else {
-            takePhoto()
+            answerLook(webSocket, call, result)
+            status = "Listening… (tap to end)"
         }
     }
 
