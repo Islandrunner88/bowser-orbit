@@ -23,8 +23,8 @@ android {
         applicationId = "com.bowser.orbit"   // Bowser fork: its own app, installs beside Orbit
         minSdk = 28
         targetSdk = 37
-        versionCode = 3          // raise by 1 for every release
-        versionName = "0.1.2-bowser.8"    // what people see (Bowser fork: upstream version + fork build)
+        versionCode = 4          // raise by 1 for every release
+        versionName = "0.1.2-bowser.9"    // what people see (Bowser fork: upstream version + fork build)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

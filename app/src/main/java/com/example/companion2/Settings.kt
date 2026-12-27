@@ -139,7 +139,8 @@ class Settings(context: Context) {
     var vision by switch("vision", true)              // may take a photo when you ask it to look
     var wakePhrase by text("wakePhrase", "hey bowser")  // wake words, separated by commas
     var fastWake by switch("fastWake", true)         // Orbit's own trained ear for its name (faster)
-    var connectEarly by switch("connectEarly", true) // connect to Google as you start talking to it
+    var connectEarly by switch("connectEarly", false) // connect as you start talking to it. Bowser fork: off — Bowser Live is on the tailnet, so connecting
+    // takes ~0.2 s, and the early connections (every 20 s while it sees a face and hears sound, dropped after 4 s) filled the log and woke the PC
     var earThreshold by number("earThreshold", 0.5f)  // how sure the fast ear must be (learned from your voice)
     var wakeReply by switch("wakeReply", true)       // answers "Yes?" the moment it hears its name
 
