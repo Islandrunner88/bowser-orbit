@@ -217,6 +217,34 @@ object Appliance {
         return MessageDigest.isEqual(hash(parts[0], pin).toByteArray(), parts[1].toByteArray())
     }
 
+    // Remote wipe (the HUD's wipe_phone): only for the code whose hash is set here (Settings -> Device), and only
+    // while Bowser is device owner. The code is bowser_phone.json's wipe_token on the PC (32+ characters).
+    fun setWipeCode(settings: Settings, code: String) {
+        settings.wipeCode = hash("", code.trim())
+    }
+
+    fun wipe(context: Context, settings: Settings, code: String): String {
+        if (!isOwner(context)) return "Not wiped: Bowser isn't this phone's device owner."
+        if (settings.wipeCode.isBlank()) return "Not wiped: no wipe code is set on the phone."
+        if (code.trim().length < 32 ||
+            !MessageDigest.isEqual(hash("", code.trim()).toByteArray(), settings.wipeCode.toByteArray())
+        ) {
+            Log.w("Orbit", "Wipe refused: wrong code")
+            return "Not wiped: the code didn't match."
+        }
+        Log.w("Orbit", "Wiping the phone (remote wipe)")
+        val dpm = dpm(context) ?: return "Not wiped: no device policy service."
+        Thread {
+            Thread.sleep(1500)  // let the answer go out first
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 34) dpm.wipeDevice(0) else @Suppress("DEPRECATION") dpm.wipeData(0)
+            } catch (e: Exception) {
+                Log.e("Orbit", "Wipe failed", e)
+            }
+        }.start()
+        return "Wiping the phone now."
+    }
+
     private fun hash(salt: String, pin: String) = MessageDigest.getInstance("SHA-256")
         .digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
 }
@@ -230,6 +258,7 @@ fun TrueApplianceSettings(settings: Settings) {
     var pin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    var wipe by remember { mutableStateOf("") }
     val hasPin = settings.appliancePin.isNotBlank()
     val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
 
@@ -283,6 +312,20 @@ fun TrueApplianceSettings(settings: Settings) {
     }
     if (message.isNotEmpty()) Text(message, color = if (message.startsWith("PIN set")) Color.Gray else Accent, fontSize = 14.sp)
     AdbRecoverySettings(settings)  // "Open adb for recovery" (AdbRecovery.kt)
+    // Bowser fork: remote wipe code (the PC's wipe_token). Settings are behind the PIN, so only Ryan sets it.
+    Text(
+        "Remote wipe: " + if (settings.wipeCode.isBlank()) "off (no code)" else "on (the HUD can wipe this phone after Ryan's Yes)",
+        fontSize = 16.sp
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = wipe, onValueChange = { wipe = it.trim().take(200) },
+            singleLine = true, label = { Text("Wipe code (wipe_token)") },
+            visualTransformation = PasswordVisualTransformation()
+        )
+        Button(onClick = { Appliance.setWipeCode(settings, wipe); wipe = ""; message = "Wipe code set." },
+            enabled = wipe.length >= 32) { Text("Set") }
+    }
 }
 
 // Bowser fork: the settings screen (and the setup screens) ask for the PIN once one is set, so nobody

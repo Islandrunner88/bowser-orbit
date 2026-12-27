@@ -269,3 +269,12 @@ or say "Orby").
 - [ ] Switch the neck's power off and on: no jolt; it starts where it was and drifts to the middle
 - [ ] Restart the app with the neck powered: the first move is slow and soft
 - [ ] After start-up the hints stand big and bold on the left (• talk / •• sleep / — settings), fading after 6 s; other messages still at the bottom
+
+## Bowser fork (not yet tested on the device)
+- [ ] phone_status: battery/charging/temperature, Wi-Fi vs mobile data, Tailscale up, screen, location, driving
+- [ ] 5-minute check-in (/phone/ping) reaches Bowser Live over Tailscale; the HUD's Body: line shows it
+- [ ] Remote wipe: wrong code refused; right code from the HUD (after Yes) wipes, by check-in and by open conversation
+- [ ] Wipe code field (Settings -> Device) only behind the PIN
+- [ ] Connect early off: no 4 s connect/disconnect pairs in bowser_live.log
+- [ ] Adb recovery window at boot: the PowerEdge watcher gets adb tcpip 5555 and the VPN comes back
+- [ ] Voice-call volume at max in a conversation; voiceThreshold 0.05 doesn't trigger on room noise

@@ -187,6 +187,8 @@ class GeminiLive(
     @Volatile var onWeather: ((String, JSONObject) -> String)? = null
     // Bowser fork: where_am_i (Where.kt), answered on a tool thread
     @Volatile var onWhere: (() -> String)? = null
+    @Volatile var onStatus: (() -> String)? = null        // Bowser fork: phone_status (PhoneStatus.kt)
+    @Volatile var onWipe: ((String) -> String)? = null    // Bowser fork: the PC's wipe (Appliance.wipe), never offered to the model
 
     // Gives it a message mid-conversation (e.g. a reminder that's due). False if none is open.
     fun tell(text: String): Boolean {
@@ -686,6 +688,16 @@ class GeminiLive(
                     "phone's GPS: the street and town, how fast you're moving, and whether you're driving. Use it " +
                     "when they ask where you are, how far something is, or anything that depends on where you are " +
                     "now. Never guess where you are without it.",
+                null
+            )
+        )
+        // Bowser fork: the phone's own state. Gemini waits for the answer
+        functions.put(
+            blocking(
+                "phone_status",
+                "Check the phone you live in: battery and whether it's charging, its temperature, Wi-Fi or mobile " +
+                    "data, whether the link home (Tailscale) is up, the screen, location and driving mode. Use it " +
+                    "when asked about your battery, your connection or how you're doing physically.",
                 null
             )
         )
@@ -1335,11 +1347,15 @@ class GeminiLive(
                 lookAtScreen(webSocket, call)  // answers by itself once the picture is in
                 continue
             }
-            if (name in MUSIC_TOOLS || name in WEATHER_TOOLS || name == "where_am_i") {
+            if (name in MUSIC_TOOLS || name in WEATHER_TOOLS || name == "where_am_i" || name == "phone_status" || name == "wipe") {
                 // Answered on its own thread (the internet can take a moment), then sent by itself
                 thread(name = "slow-tool") {
                     val result = try {
-                        if (name == "where_am_i") {
+                        if (name == "wipe") {
+                            onWipe?.invoke(args.optString("code")) ?: "Not wiped."
+                        } else if (name == "phone_status") {
+                            onStatus?.invoke() ?: "You can't check the phone right now."
+                        } else if (name == "where_am_i") {
                             onWhere?.invoke() ?: "You can't tell where you are right now."
                         } else if (name in WEATHER_TOOLS) {
                             onWeather?.invoke(name, args) ?: "Weather isn't available"

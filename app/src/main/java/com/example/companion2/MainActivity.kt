@@ -313,6 +313,15 @@ class MainActivity : ComponentActivity() {
         }
         gemini.onLook = { sharp, deliver -> lookPhoto(if (sharp) 1600f else 768f, deliver) }
         gemini.onWhere = { Where.describe(applicationContext) }  // Bowser fork: GPS
+        gemini.onStatus = { PhoneStatus.describe(applicationContext) }  // Bowser fork: phone_status
+        gemini.onWipe = { code -> Appliance.wipe(applicationContext, settings, code) }  // Bowser fork: remote wipe
+        // Bowser fork: check in with Bowser Live every 5 minutes (PhoneStatus.kt); the answer may carry a wipe
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            while (true) {
+                PhoneStatus.ping(applicationContext, gemini.key())?.let { Appliance.wipe(applicationContext, settings, it) }
+                delay(PhoneStatus.EVERY_MS)
+            }
+        }
         gemini.onLookBack = { deliver -> snapBack(1600f, deliver) }  // Bowser fork: look's rear camera
 
         // Things you can ask for out loud ("goodnight", "that's all", "louder"…)
